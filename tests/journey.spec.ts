@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { makeDemo } from '../src/model';
 
 async function choose(page: Page, question: string, answer: string) {
   await page.getByRole('group', { name: question, exact: true }).getByRole('radio', { name: answer, exact: true }).check();
@@ -39,7 +40,7 @@ test('the public site and demo are usable, with all chart metrics and labelled h
   await expect(page.getByRole('region', { name: 'Routine consistency weekly chart' })).toBeVisible();
   await expect(page.locator('.history-list li')).toHaveCount(5);
   await nav.getByRole('link', { name: 'Summary' }).click();
-  await expect(page.getByRole('textbox', { name: 'Summary preview' })).toHaveValue(/Includes fictional sample data/);
+  await expect(page.getByRole('article', { name: 'ManeTrack report' })).toHaveText(/Includes fictional sample data/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Consultation summary' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -132,15 +133,29 @@ test('mobile navigation and portal layouts fit at 375px', async ({ page }) => {
   await page.getByRole('button', { name: 'Get Started' }).click();
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await fits();
-  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('link', { name: 'Start weekly check-in' })).toBeInViewport();
   await page.getByRole('link', { name: 'Check-in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Weekly check-in' })).toBeVisible();
   await fits();
   await page.getByRole('link', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your hair journey' })).toBeVisible();
-  await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Summary', exact: true }).click();
   await fits();
   await page.getByRole('banner').getByRole('link', { name: 'ManeTrack home' }).click();
   await expect(page.getByRole('button', { name: 'Try Live Demo' })).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Live demo', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your hair journey' })).toBeVisible();
+});
+
+test('weekly charts leave a break where a check-in was missed', async ({ page }) => {
+  const demo = makeDemo();
+  demo.entries.splice(2, 1);
+  await page.addInitScript(journey => {
+    localStorage.setItem('manetrack.v1', JSON.stringify({ mode: 'demo', demo: journey }));
+  }, demo);
+  await page.goto('/#/progress');
+  const chart = page.getByRole('region', { name: 'Hair shedding weekly chart' });
+  await expect(chart.locator('.recharts-line-dot')).toHaveCount(4);
+  await expect(chart.locator('path.recharts-line-curve')).toHaveAttribute('d', /^M[^M]+M[^M]+$/);
+  await expect(page.getByText('Latest · Week 5')).toBeVisible();
 });

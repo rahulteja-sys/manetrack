@@ -101,32 +101,37 @@ export function consultationSummary(journey: Journey, demo: boolean) {
       entry.concerns ? 'New concerns reported' : '',
       entry.support ? 'Clinical support requested' : '',
     ].filter(Boolean);
-    return flags.length || entry.notes ? [`• ${formatDate(entry.date)}: ${[...flags, entry.notes].filter(Boolean).join('. ')}`] : [];
+    return flags.length || entry.notes ? [`${formatDate(entry.date)}: ${[...flags, entry.notes].filter(Boolean).join('. ')}`] : [];
   });
-  return [
-    'ManeTrack | Consultation summary',
+  const introduction = [
     ...(demo ? ['Demo journey. Includes fictional sample data.'] : []),
     `Prepared ${formatDate(localDate())}`,
-    '',
-    'Treatment duration',
-    `Started ${formatDate(journey.start)} · ${duration} ${duration === 1 ? 'day' : 'days'} elapsed · Week ${weekFor(journey.start)}`,
-    `Clinician-provided review date: ${formatDate(journey.review)}`,
-    '',
-    'Latest reported symptom changes',
-    latest ? `${latest.change}. Shedding: ${severity[latest.shedding]}. Scalp discomfort: ${severity[latest.discomfort]}.` : 'No check-ins recorded.',
-    '',
-    'Self-reported routine consistency',
-    latest ? `Latest check-in: ${latest.days} of 7 days followed.` : 'No routine consistency recorded.',
-    '',
-    'Weekly check-in history (latest first)',
-    ...(entries.length ? entries.map(entry => `• Week ${weekFor(journey.start, entry.date)}, ${formatDate(entry.date)}: shedding ${severity[entry.shedding].toLowerCase()}, scalp discomfort ${severity[entry.discomfort].toLowerCase()}, perceived change ${entry.change.toLowerCase()}, routine followed ${entry.days}/7 days.`) : ['No check-ins recorded.']),
-    '',
-    'Customer concerns',
-    ...(concerns.length ? concerns : ['No concerns or notes recorded.']),
-    '',
-    'Questions to discuss with my clinician',
-    '• What do the changes I recorded mean for my next review?',
-    '• Which changes should prompt me to contact you before the next review?',
-    '• What should I track between now and our next conversation?',
+  ];
+  const sections = [
+    { title: 'Treatment duration', lines: [
+      `Started ${formatDate(journey.start)} · ${duration} ${duration === 1 ? 'day' : 'days'} elapsed · Week ${weekFor(journey.start)}`,
+      `Clinician-provided review date: ${formatDate(journey.review)}`,
+    ] },
+    { title: 'Latest reported symptom changes', lines: [
+      latest ? `${latest.change}. Shedding: ${severity[latest.shedding]}. Scalp discomfort: ${severity[latest.discomfort]}.` : 'No check-ins recorded.',
+    ] },
+    { title: 'Self-reported routine consistency', lines: [
+      latest ? `Latest check-in: ${latest.days} of 7 days followed.` : 'No routine consistency recorded.',
+    ] },
+    { title: 'Weekly check-in history (latest first)', bulleted: entries.length > 0, lines: entries.length
+      ? entries.map(entry => `Week ${weekFor(journey.start, entry.date)}, ${formatDate(entry.date)}: shedding ${severity[entry.shedding].toLowerCase()}, scalp discomfort ${severity[entry.discomfort].toLowerCase()}, perceived change ${entry.change.toLowerCase()}, routine followed ${entry.days}/7 days.`)
+      : ['No check-ins recorded.'] },
+    { title: 'Your concerns', bulleted: concerns.length > 0, lines: concerns.length ? concerns : ['No concerns or notes recorded.'] },
+    { title: 'Questions to discuss with my clinician', bulleted: true, lines: [
+      'What do the changes I recorded mean for my next review?',
+      'Which changes should prompt me to contact you before the next review?',
+      'What should I track between now and our next conversation?',
+    ] },
+  ];
+  const text = [
+    'ManeTrack | Consultation summary',
+    ...introduction,
+    ...sections.flatMap(section => ['', section.title, ...section.lines.map(line => section.bulleted ? `• ${line}` : line)]),
   ].join('\n');
+  return { introduction, sections, text };
 }

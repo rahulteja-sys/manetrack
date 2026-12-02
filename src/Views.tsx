@@ -1,8 +1,8 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  Activity, ArrowUpRight, CalendarDays, Check, ClipboardList,
-  Copy, Download, HeartPulse, LockKeyhole, RotateCcw, Waves,
+  Activity, ArrowUpRight, CalendarDays, Check, ClipboardPenLine,
+  Copy, Download, FileText, HeartPulse, LockKeyhole, RotateCcw, Waves,
 } from 'lucide-react';
 import {
   changes, consultationSummary, daysBetween, formatDate, history, localDate, needsSupport,
@@ -29,7 +29,7 @@ function SupportNotice() {
     <HeartPulse size={25} />
     <div>
       <h2 id="support-title">Reach out to a healthcare professional</h2>
-      <p>Based on what you reported, contact a qualified healthcare professional to discuss your symptoms or concerns. You can share your check-in history when you reach out.</p>
+      <p>Changes can be unsettling. Share what you’ve noticed with a qualified healthcare professional. You can bring your check-in history to help explain what changed.</p>
       <div className="actions compact">
         <a className="inline-link" href="#/summary">View consultation summary</a>
         <a className="inline-link" href={supportUrl} target="_blank" rel="noopener noreferrer">Visit Man Matters <ArrowUpRight size={15} /></a>
@@ -62,39 +62,43 @@ export function StartView({ today, onStart, onDemo }: { today: string; onStart: 
   </main>;
 }
 
-export function Dashboard({ journey, demo }: ViewProps) {
+export function Dashboard({ journey }: ViewProps) {
   const latest = history(journey)[0];
   const week = weekFor(journey.start);
   const reviewPassed = journey.review && daysBetween(journey.review) > 0;
   return <>
-    <PageTitle label="OVERVIEW" title="Your hair journey" copy="Review what you’ve recorded and make time for your next check-in." />
+    <PageTitle label="YOUR ROUTINE" title="Your hair journey" copy="A place to notice changes and keep track of what matters to you." />
     <section className="week-panel" aria-labelledby="week-title">
-      <div>
-        <div className="week-label"><CalendarDays size={17} /> CURRENT TREATMENT WEEK</div>
+      <div className="week-current">
+        <div className="week-label"><CalendarDays size={17} /> Current treatment week</div>
         <h2 id="week-title">Week {week}</h2>
-        <p>Routine started {formatDate(journey.start)}</p>
+        <p>Started {formatDate(journey.start)}</p>
       </div>
-      <a className="button white" href="#/check-in"><ClipboardList size={18} /> Start weekly check-in</a>
+      <div className="week-action">
+        <h3>How has this week felt?</h3>
+        <p>Take a moment to record what you’ve noticed.</p>
+        <a className="button primary" href="#/check-in"><ClipboardPenLine size={19} /> Start weekly check-in</a>
+      </div>
     </section>
     {needsSupport(latest) && <SupportNotice />}
-    <div className="stats-grid">
-      <article className="card stat">
+    <section className="stats-grid" aria-label="Journey at a glance">
+      <article className="stat">
         <div className="stat-label"><Activity size={18} /> Routine consistency</div>
         <h2>{latest ? `${latest.days} of 7 days` : 'No entry yet'}</h2>
-        <p>{latest ? 'Self-reported in your latest check-in' : 'Log how often you followed your routine'}</p>
+        <p>{latest ? `Logged ${formatDate(latest.date, true)}` : 'Log how often you followed your routine'}</p>
       </article>
-      <article className="card stat">
+      <article className="stat">
         <div className="stat-label"><Waves size={18} /> Latest reported change</div>
         <h2>{latest?.change ?? 'No entry yet'}</h2>
         <p>{latest ? `Shedding: ${severity[latest.shedding].toLowerCase()} · Scalp discomfort: ${severity[latest.discomfort].toLowerCase()}` : 'Your symptoms will appear after a check-in'}</p>
       </article>
-      <article className="card stat">
+      <article className="stat">
         <div className="stat-label"><CalendarDays size={18} /> Clinician review date</div>
         <h2>{formatDate(journey.review)}</h2>
         {reviewPassed && <p>This review date has passed.</p>}
         <a className="inline-link" href="#/settings">{journey.review ? 'Change review date' : 'Add a review date'}</a>
       </article>
-    </div>
+    </section>
     <div className="dashboard-lower">
       <Trends journey={journey} />
       <section className="card next-card">
@@ -102,7 +106,6 @@ export function Dashboard({ journey, demo }: ViewProps) {
         <h2>Prepare for a review</h2>
         <p>Bring a summary of your check-ins, concerns, and questions to your clinician.</p>
         <a href="#/summary" className="button secondary">View consultation summary</a>
-        {demo && <p className="quiet">The demo summary includes fictional examples.</p>}
       </section>
     </div>
   </>;
@@ -133,15 +136,15 @@ export function ProgressView({ journey }: ViewProps) {
 }
 
 const steps = [
-  { title: 'Symptoms', description: 'Think about how your hair and scalp felt over the past week.' },
+  { title: 'Symptoms', description: 'Choose what best describes the past seven days.' },
   { title: 'Routine', description: 'Reflect on what changed and how often you followed your existing routine.' },
-  { title: 'Support', description: 'Let us know if you have concerns you’d like to discuss with a clinician.' },
+  { title: 'Support', description: 'This is a place to note any concerns you’d like to discuss with a clinician.' },
 ];
 
 function Options({ label, name, choices }: { label: string; name: string; choices: readonly string[] }) {
   return <fieldset className="option-group">
     <legend>{label}</legend>
-    <div className="option-row">
+    <div className="option-row" data-count={choices.length}>
       {choices.map((choice, index) => <label className="option" key={choice}>
         <input type="radio" name={name} value={index} required /><span>{choice}</span>
       </label>)}
@@ -187,7 +190,10 @@ export function CheckInView({ journey, onSave }: { journey: Journey; onSave: (en
     };
     onSave(entry);
     setSaved(entry);
-    requestAnimationFrame(() => heading.current?.focus());
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    });
   }
 
   if (saved) return <div className="narrow">
@@ -200,10 +206,16 @@ export function CheckInView({ journey, onSave }: { journey: Journey; onSave: (en
   </div>;
 
   return <div className="narrow check-in">
-    <PageTitle label={`WEEK ${weekFor(journey.start)}`} title="Weekly check-in" copy="A short reflection on the past seven days." />
+    <PageTitle label={`WEEK ${weekFor(journey.start)}`} title="Weekly check-in" copy="There’s no right answer. Record how this week felt for you." />
     <form className="card form-card" onSubmit={submit}>
-      <div className="step-label"><span>Step {step + 1} of {steps.length}</span><span>{steps[step].title}</span></div>
-      <progress aria-label="Check-in progress" max={steps.length} value={step + 1} />
+      <div className="check-in-progress">
+        <span className="step-label">Step {step + 1} of {steps.length}</span>
+        <ol aria-label="Check-in steps" className="step-track">
+          {steps.map((item, index) => <li key={item.title} aria-current={index === step ? 'step' : undefined} data-complete={index < step}>
+            {index < step && <Check size={14} />} {item.title}
+          </li>)}
+        </ol>
+      </div>
       <div><h2 ref={heading} tabIndex={-1}>{steps[step].title}</h2><p>{steps[step].description}</p></div>
       <fieldset className="step-fields" hidden={step !== 0} disabled={step !== 0}>
         <legend className="sr-only">Symptoms</legend>
@@ -229,7 +241,7 @@ export function CheckInView({ journey, onSave }: { journey: Journey; onSave: (en
         </label>
       </fieldset>
       <div className="actions form-actions">
-        {step ? <button className="button secondary" type="button" onClick={() => move(step - 1)}>Back</button> : <a className="button secondary" href="#/dashboard">Cancel</a>}
+        {step ? <button className="button ghost" type="button" onClick={() => move(step - 1)}>Back</button> : <a className="button ghost" href="#/dashboard">Cancel</a>}
         <button className="button primary" type="submit">{step === steps.length - 1 ? 'Save check-in' : 'Continue'}</button>
       </div>
     </form>
@@ -239,27 +251,31 @@ export function CheckInView({ journey, onSave }: { journey: Journey; onSave: (en
 export function SummaryView({ journey, demo }: ViewProps) {
   const summary = consultationSummary(journey, demo);
   const [status, setStatus] = useState('');
-  const preview = useRef<HTMLTextAreaElement>(null);
+  const [manualCopy, setManualCopy] = useState(false);
+  const copyField = useRef<HTMLTextAreaElement>(null);
 
   async function copySummary() {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(summary);
+        await navigator.clipboard.writeText(summary.text);
       } else {
-        preview.current?.select();
+        copyField.current?.select();
         if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
       }
       setStatus('Summary copied to clipboard.');
     } catch {
-      preview.current?.focus();
-      preview.current?.select();
+      setManualCopy(true);
+      requestAnimationFrame(() => {
+        copyField.current?.focus();
+        copyField.current?.select();
+      });
       setStatus('Automatic copy is unavailable. The summary is selected for manual copying.');
     }
   }
 
   function downloadSummary() {
     const download = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([summary], { type: 'text/plain;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([summary.text], { type: 'text/plain;charset=utf-8' }));
     download.href = url;
     download.download = `manetrack-${demo ? 'demo-' : ''}consultation-${localDate()}.txt`;
     document.body.append(download);
@@ -279,8 +295,19 @@ export function SummaryView({ journey, demo }: ViewProps) {
           <button className="button primary" onClick={downloadSummary}><Download size={17} /> Download .txt</button>
         </div>
       </div>
-      <textarea className="summary-text" ref={preview} aria-labelledby="summary-preview" readOnly value={summary} rows={20} />
       <p className="quiet export-status" role="status">{status}</p>
+      <textarea className={manualCopy ? 'summary-text' : 'sr-only'} ref={copyField} aria-label="Copyable summary text"
+        aria-hidden={!manualCopy} tabIndex={manualCopy ? 0 : -1} readOnly value={summary.text} rows={10} />
+      <article className="summary-report" aria-label="ManeTrack report">
+        <div className="report-heading">
+          <div className="feature-icon"><FileText size={21} /></div>
+          <div><strong>ManeTrack</strong>{summary.introduction.map(line => <p key={line}>{line}</p>)}</div>
+        </div>
+        {summary.sections.map(({ title, lines, bulleted }) => <section key={title} className="report-section">
+          <h3>{title}</h3>
+          {bulleted ? <ul>{lines.map((line, index) => <li key={index}>{line}</li>)}</ul> : lines.map(line => <p key={line}>{line}</p>)}
+        </section>)}
+      </article>
     </section>
   </>;
 }
